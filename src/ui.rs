@@ -1,10 +1,6 @@
 use crate::parser::Status;
 use gtk::{glib, prelude::*};
-use std::{
-    cell::Cell,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{cell::Cell, rc::Rc, time::Duration};
 
 #[derive(Default)]
 pub struct Popup {
@@ -71,7 +67,7 @@ struct View {
     value: gtk::Label,
     bar: gtk::ProgressBar,
     detail: gtk::Label,
-    animation: Rc<Cell<Option<gtk::TickCallbackId>>>,
+    target: Rc<Cell<Option<f64>>>,
 }
 
 impl View {
@@ -133,33 +129,38 @@ impl View {
             value,
             bar,
             detail,
-            animation: Default::default(),
+            target: Default::default(),
         }
     }
 
     fn advance(&self, percent: u8) {
-        if let Some(callback) = self.animation.take() {
-            callback.remove();
-        }
-        let from = self.bar.fraction();
         let to = f64::from(percent) / 100.0;
-        if !self.window.is_visible() || to <= from {
+        let previous = self.target.replace(Some(to));
+        if !self.window.is_visible() || to < previous.unwrap_or(self.bar.fraction()) {
             self.bar.set_fraction(to);
+        }
+        // A burst changes the destination without restarting the frame clock.
+        if previous.is_some() {
             return;
         }
-        let start = Instant::now();
-        let running = self.animation.clone();
-        self.animation
-            .set(Some(self.bar.add_tick_callback(move |bar, _| {
-                let t = (start.elapsed().as_secs_f64() / 0.12).min(1.0);
-                bar.set_fraction(from + (to - from) * t * (2.0 - t));
-                if t >= 1.0 {
-                    running.take();
-                    glib::ControlFlow::Break
-                } else {
-                    glib::ControlFlow::Continue
-                }
-            })));
+        if self.bar.fraction() == to {
+            self.target.set(None);
+            return;
+        }
+        let target = self.target.clone();
+        let bar = self.bar.clone();
+        glib::timeout_add_local(Duration::from_millis(30), move || {
+            let to = target.get().unwrap();
+            let gap = to - bar.fraction();
+            if gap <= 0.004 {
+                bar.set_fraction(to);
+                target.set(None);
+                glib::ControlFlow::Break
+            } else {
+                bar.set_fraction(to - gap * 0.32);
+                glib::ControlFlow::Continue
+            }
+        });
     }
 }
 
@@ -208,6 +209,7 @@ mod tests {
         let window = view.window.clone();
         popup.update(Some(&download(100)));
         wait(500);
+        assert_eq!(popup.view.as_ref().unwrap().bar.fraction(), 1.0);
         popup.update(Some(&download(4)));
         wait(2150);
         assert!(window.is_mapped());

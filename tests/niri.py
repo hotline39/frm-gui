@@ -38,7 +38,6 @@ def measure(pid, name, action):
 
 
 def verify(pid, log):
-    time.sleep(0.3)
     assert window(pid) is None
     other = subprocess.run([BINARY], capture_output=True, timeout=3)
     assert other.returncode and b"already running" in other.stderr
@@ -99,6 +98,8 @@ if __name__ == "__main__":
             log.flush()
             process = subprocess.Popen([BINARY, "--log", log.name])
             try:
+                time.sleep(0.3)
+                assert process.poll() is None, "Stop any running frm-gui first"
                 verify(process.pid, log)
                 assert process.poll() is None
             finally:
