@@ -28,6 +28,14 @@ cd frm-gui-0.1.0-linux-x86_64
 
 **No window at launch is expected.** Start frm-gui before joining a Fightcade channel. It skips old entries and waits for a new download or error. A second launch exits immediately. Click the popup to dismiss it. The next progress change can show it again.
 
+### Start with Fightcade
+
+The current source checkout adds `./install.sh --fightcade`. This option is newer than the v0.1.0 archive. Follow [Build from source](#build-from-source) and use this installer command in place of `./install.sh`.
+
+When the Fightcade Flatpak starts, systemd starts one frm-gui process for all its instances. It stops when the last instance exits. This works from the desktop launcher and `flatpak run com.fightcade.Fightcade`. The installer replaces managed login startup entries, keeps the Niri window rule and leaves the Fightcade launcher untouched.
+
+Requires a systemd user session where Flatpak creates numbered `app-flatpak-com.fightcade.Fightcade-*.scope` units. The installer adds a service and a scope drop-in under `~/.config/systemd/user`. Stop any manually started frm-gui process before the next Fightcade launch. Check it with `systemctl --user status frm-gui.service` while Fightcade is running.
+
 ### Start at login
 
 Choose one installer command in the extracted folder or source checkout. Each installs the binary in `~/.local/bin`. Run it as your desktop user.
@@ -40,7 +48,7 @@ Choose one installer command in the extracted folder or source checkout. Each in
 
 The Niri option validates the updated config before replacing it. It uses `$NIRI_CONFIG` or the standard Niri config under `$XDG_CONFIG_HOME` (default `~/.config`). The installer saves backups next to existing files. On other desktops the compositor controls placement and focus. The app never requests activation.
 
-To stop your instance, run `pkill -u "$(id -u)" -x frm-gui`. To remove the binary and managed login entries, run `./uninstall.sh` from the same folder. Backups remain available.
+To stop your instance, run `pkill -u "$(id -u)" -x frm-gui`. To remove the binary, managed login entries and systemd integration, run `./uninstall.sh` from the same folder. Backups remain available.
 
 ## What the popup can show
 
@@ -94,6 +102,8 @@ cargo test --locked
 GSK_RENDERER=cairo cargo test --locked -- --ignored
 # Requires a running Niri session, the supplied window rule and a release build
 python3 tests/niri.py
+# Test installer modes with temporary files and the Niri CLI
+tests/launch-modes.sh
 ```
 
 One local run on Fedora 45, Niri 26.04 and Wayland used a 360 × 92 logical pixel popup. The release executable was 394,880 bytes, excluding shared libraries.
