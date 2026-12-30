@@ -1,0 +1,14 @@
+// BEGIN frm-gui
+spawn-sh-at-startup "exec \"$HOME/.local/bin/frm-gui\""
+window-rule {
+    match app-id="^frm-gui$"
+    open-floating true
+    open-focused false
+    default-floating-position x=24 y=24 relative-to="bottom-right"
+    focus-ring { off; }
+    border { off; }
+    shadow { off; }
+    geometry-corner-radius 8
+    clip-to-geometry true
+}
+// END frm-gui
